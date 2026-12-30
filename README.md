@@ -34,6 +34,20 @@ Alternatively, remove the quarantine flag from the installed app:
 xattr -dr com.apple.quarantine /Applications/WideAwake.app
 ```
 
+For a full install from Terminal that skips the dialog:
+
+```bash
+curl -fsSL -o /tmp/WideAwake.dmg https://github.com/TEMPLAR-007/widewake/releases/latest/download/WideAwake.dmg
+mkdir -p /tmp/wideawake-dmg
+hdiutil attach /tmp/WideAwake.dmg -nobrowse -quiet -mountpoint /tmp/wideawake-dmg
+rm -rf /Applications/WideAwake.app
+cp -R /tmp/wideawake-dmg/WideAwake.app /Applications/
+hdiutil detach /tmp/wideawake-dmg -quiet
+xattr -dr com.apple.quarantine /Applications/WideAwake.app
+rm -f /tmp/WideAwake.dmg
+open -a WideAwake
+```
+
 macOS also labels the background item "Unidentified Developer" for the same reason. Signing with an Apple Developer ID removes both warnings. See [Signing and notarization](#signing-and-notarization).
 
 ### From source
