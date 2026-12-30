@@ -22,13 +22,19 @@ WideAwake is a menu-bar app for macOS that keeps your Mac awake while an externa
 
 WideAwake enables **Start at Login** on first launch. You can turn it off from the menu.
 
-Release builds are ad-hoc signed. On first launch macOS may block the app or label it "Unidentified Developer". To open it, go to System Settings > Privacy & Security and click **Open Anyway**, or run:
+Release builds are ad-hoc signed, not notarized by Apple. The first time the app launches on another Mac, macOS shows "Apple could not verify 'WideAwake' is free of malware that may harm your Mac or compromise your privacy." This is Gatekeeper's standard message for apps without a Developer ID. To allow it:
+
+1. Dismiss the dialog.
+2. Open System Settings > Privacy & Security and scroll to Security.
+3. Click **Open Anyway** next to WideAwake and confirm. Later launches open normally.
+
+Alternatively, remove the quarantine flag from the installed app:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/WideAwake.app
 ```
 
-Signing with an Apple Developer ID removes both warnings. See [Signing and notarization](#signing-and-notarization).
+macOS also labels the background item "Unidentified Developer" for the same reason. Signing with an Apple Developer ID removes both warnings. See [Signing and notarization](#signing-and-notarization).
 
 ### From source
 
