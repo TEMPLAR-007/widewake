@@ -51,6 +51,21 @@ final class Controller: NSObject, NSMenuDelegate {
         return bundledData != installedData
     }
 
+    private func helperServiceRunning() -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        p.arguments = ["print", "system/\(helperLabel)"]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do {
+            try p.run()
+            p.waitUntilExit()
+            return p.terminationStatus == 0
+        } catch {
+            return false
+        }
+    }
+
     // Whether Lid-Closed Mode is switched on. Once the helper is installed this
     // is just a preference: toggling it only updates the state file, so no
     // administrator password is needed. The password is only for installing or
@@ -258,7 +273,7 @@ final class Controller: NSObject, NSMenuDelegate {
         // Lid-closed mode: installing the privileged helper needs a password once;
         // after that, toggling Lid-Closed Mode on/off is instant and password-free.
         if helperDaemonInstalled() {
-            if helperNeedsUpdate() {
+            if helperNeedsUpdate() || !helperServiceRunning() {
                 addItem(menu, title: "Update Lid-Closed Mode Helper…", symbol: "laptopcomputer",
                         action: #selector(installHelperAction(_:)))
             } else {
@@ -281,7 +296,7 @@ final class Controller: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAbout(_ sender: Any?) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.1"
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let credits = NSMutableAttributedString(
@@ -443,6 +458,7 @@ final class Controller: NSObject, NSMenuDelegate {
             "chown root:wheel \(shellQuote(helperPlistPath))",
             "chmod 644 \(shellQuote(helperPlistPath))",
             "launchctl bootout system/\(helperLabel) 2>/dev/null || true",
+            "i=0; while launchctl print system/\(helperLabel) >/dev/null 2>&1 && [ \"$i\" -lt 50 ]; do /bin/sleep 0.1; i=$((i+1)); done",
             "launchctl bootstrap system \(shellQuote(helperPlistPath))",
             "echo OK",
         ].joined(separator: "; ")
