@@ -74,18 +74,19 @@ The menu contains:
 
 - **Status**: "Keeping Mac Awake" or "Allowing Sleep", with the connected external display name.
 - **Enable Lid-Closed Mode...**: installs the privileged helper. Requires an administrator password once.
-- **Lid-Closed Mode**: appears after the helper is installed. Checked keeps the Mac awake with the lid closed, even on battery. Unchecked restores normal lid-closed sleep. Toggling does not require a password.
+- **Lid-Closed Mode**: appears after the helper is installed. Checked keeps the Mac awake with the lid closed, even on battery: the app holds sleep-prevention assertions and the helper disables lid-closed sleep. Unchecked releases the assertions and restores normal sleep, including normal lid-closed sleep. Toggling does not require a password.
 - **Remove Lid-Closed Mode Helper...**: removes the helper and restores normal lid-closed sleep. Requires an administrator password.
 - **About WideAwake**, **Quit WideAwake**.
 
-WideAwake works automatically:
+WideAwake works automatically while Lid-Closed Mode is checked:
 
-- External display connected: the app holds sleep-prevention assertions. If Lid-Closed Mode is checked, the helper also disables lid-closed sleep.
+- External display connected: the app holds sleep-prevention assertions and the helper disables lid-closed sleep.
 - External display disconnected: the app releases the assertions and the helper restores normal sleep.
+- Unchecking Lid-Closed Mode releases everything at once. There is no need to quit the app.
 - Quitting WideAwake releases the assertions and restores normal sleep.
 - Start at Login is always enabled; there is no menu toggle.
 
-With Lid-Closed Mode unchecked, normal lid-closed sleep is left to macOS. Closing the lid sleeps the Mac unless another app or macOS clamshell behavior keeps it awake. On battery with the lid closed, wake from an external keyboard or mouse is not reliable; open the lid or press the power button.
+With Lid-Closed Mode unchecked, WideAwake holds no sleep assertions and the helper runs `pmset -a disablesleep 0`. Normal sleep is left to macOS. Other apps can still hold their own sleep assertions; Apple menu > Sleep forces sleep immediately. On battery with the lid closed, wake from an external keyboard or mouse is not reliable; open the lid or press the power button.
 
 ## How it works
 

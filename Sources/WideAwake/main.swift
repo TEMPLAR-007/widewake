@@ -265,7 +265,7 @@ final class Controller: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAbout(_ sender: Any?) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.1"
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let credits = NSMutableAttributedString(
@@ -464,6 +464,7 @@ final class Controller: NSObject, NSMenuDelegate {
 
         if runPrivilegedCommand(command, successMessage: "Helper daemon uninstalled", failureTitle: "Could not remove Lid-Closed Mode Helper") {
             lidClosedModeEnabled = false
+            applyPolicy()
             writeState(false)
         }
         try? FileManager.default.removeItem(at: helperStagingDir)
@@ -472,10 +473,11 @@ final class Controller: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
-    // Password-free toggle once the helper is installed: just tells the helper
-    // whether it may disable lid-closed sleep.
+    // Single master toggle: checked keeps the Mac awake (assertions + helper),
+    // unchecked releases everything so macOS can sleep normally.
     @objc private func toggleLidClosedMode(_ sender: Any?) {
         lidClosedModeEnabled.toggle()
+        applyPolicy()
         syncHelperState()
         rebuildMenu()
     }
@@ -490,7 +492,7 @@ final class Controller: NSObject, NSMenuDelegate {
     // MARK: - Policy
 
     private func applyPolicy() {
-        if externalConnected {
+        if lidClosedModeEnabled && externalConnected {
             holdAssertion()
         } else {
             releaseAssertion()
