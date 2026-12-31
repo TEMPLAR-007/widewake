@@ -20,7 +20,7 @@ WideAwake is a menu-bar app for macOS that keeps your Mac awake while an externa
 3. Launch WideAwake.
 4. Click the menu-bar icon and choose **Enable Lid-Closed Mode...**, then enter your Mac password.
 
-WideAwake enables **Start at Login** on first launch. You can turn it off from the menu.
+WideAwake enables **Start at Login** automatically on first launch.
 
 Release builds are ad-hoc signed, not notarized by Apple. The first time the app launches on another Mac, macOS shows "Apple could not verify 'WideAwake' is free of malware that may harm your Mac or compromise your privacy." This is Gatekeeper's standard message for apps without a Developer ID. To allow it:
 
@@ -72,21 +72,20 @@ The menu-bar icon shows the current state:
 
 The menu contains:
 
-- **Status**: "Keeping Mac Awake", "Allowing Sleep", or "Paused", with the connected external display name.
-- **Keep Awake**: on by default. Uncheck it to pause WideAwake and allow normal sleep.
+- **Status**: "Keeping Mac Awake" or "Allowing Sleep", with the connected external display name.
 - **Enable Lid-Closed Mode...**: installs the privileged helper. Requires an administrator password once.
-- **Lid-Closed Mode**: appears after the helper is installed. Turns lid-closed sleep prevention on or off without a password.
+- **Lid-Closed Mode**: appears after the helper is installed. Checked keeps the Mac awake with the lid closed, even on battery. Unchecked restores normal lid-closed sleep. Toggling does not require a password.
 - **Remove Lid-Closed Mode Helper...**: removes the helper and restores normal lid-closed sleep. Requires an administrator password.
-- **Start at Login**: toggles the macOS login item.
 - **About WideAwake**, **Quit WideAwake**.
 
-With **Keep Awake** checked, WideAwake works automatically:
+WideAwake works automatically:
 
-- External display connected: the app holds sleep-prevention assertions. If Lid-Closed Mode is on, the helper also disables lid-closed sleep.
+- External display connected: the app holds sleep-prevention assertions. If Lid-Closed Mode is checked, the helper also disables lid-closed sleep.
 - External display disconnected: the app releases the assertions and the helper restores normal sleep.
 - Quitting WideAwake releases the assertions and restores normal sleep.
+- Start at Login is always enabled; there is no menu toggle.
 
-Unchecking **Keep Awake** pauses WideAwake. The app releases its sleep assertions and the helper restores normal lid-closed sleep, so macOS sleeps on its normal schedule. Wake the Mac with the keyboard, mouse, trackpad, or power button as usual. Re-check **Keep Awake** to resume. The setting persists across launches.
+With Lid-Closed Mode unchecked, normal lid-closed sleep is left to macOS. Closing the lid sleeps the Mac unless another app or macOS clamshell behavior keeps it awake. On battery with the lid closed, wake from an external keyboard or mouse is not reliable; open the lid or press the power button.
 
 ## How it works
 

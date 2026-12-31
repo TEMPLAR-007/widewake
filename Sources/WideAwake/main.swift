@@ -25,51 +25,12 @@ final class Controller: NSObject, NSMenuDelegate {
 
     // MARK: - Start at Login (SMAppService → System Settings ▸ General ▸ Login Items)
 
-    private let launchAtLoginKey = "launchAtLogin"
-
-    private var launchAtLoginEnabled: Bool {
-        SMAppService.mainApp.status == .enabled
-    }
-
+    // Always on. Registered silently on launch; no menu item.
     private func ensureLaunchAtLogin() {
-        if UserDefaults.standard.object(forKey: launchAtLoginKey) == nil {
-            UserDefaults.standard.set(true, forKey: launchAtLoginKey)
-        }
         let service = SMAppService.mainApp
-        if UserDefaults.standard.bool(forKey: launchAtLoginKey) {
-            if service.status != .enabled {
-                do { try service.register() } catch { print("Start at Login registration failed: \(error)") }
-            }
-        } else if service.status == .enabled {
-            do { try service.unregister() } catch { print("Start at Login unregister failed: \(error)") }
+        if service.status != .enabled {
+            do { try service.register() } catch { print("Start at Login registration failed: \(error)") }
         }
-    }
-
-    @objc private func toggleLaunchAtLogin(_ sender: Any?) {
-        let service = SMAppService.mainApp
-        let nowOn = service.status != .enabled
-        UserDefaults.standard.set(nowOn, forKey: launchAtLoginKey)
-        do {
-            if nowOn { try service.register() } else { try service.unregister() }
-        } catch {
-            print("Failed to update Start at Login: \(error)")
-        }
-        rebuildMenu()
-    }
-
-    // MARK: - Keep Awake
-    private let keepAwakeKey = "keepAwake"
-
-    // When off, WideAwake pauses and lets macOS sleep normally. The preference
-    // persists across launches.
-    private var keepAwakeEnabled: Bool {
-        get {
-            if UserDefaults.standard.object(forKey: keepAwakeKey) == nil {
-                UserDefaults.standard.set(true, forKey: keepAwakeKey)
-            }
-            return UserDefaults.standard.bool(forKey: keepAwakeKey)
-        }
-        set { UserDefaults.standard.set(newValue, forKey: keepAwakeKey) }
     }
 
     // MARK: - Lid-Closed Mode
@@ -232,13 +193,9 @@ final class Controller: NSObject, NSMenuDelegate {
             statusItem.button?.title = assertionHeld ? "●" : "○"
         }
 
-        if !keepAwakeEnabled {
-            statusItem.button?.toolTip = "WideAwake: paused, normal sleep allowed"
-        } else {
-            statusItem.button?.toolTip = assertionHeld
-                ? "WideAwake: keeping Mac awake"
-                : "WideAwake: allowing normal sleep"
-        }
+        statusItem.button?.toolTip = assertionHeld
+            ? "WideAwake: keeping Mac awake"
+            : "WideAwake: allowing normal sleep"
     }
 
     private func rebuildMenu() {
@@ -281,21 +238,10 @@ final class Controller: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
 
         // Status header
-        let statusTitle: String
-        if !keepAwakeEnabled {
-            statusTitle = "Paused"
-        } else {
-            statusTitle = assertionHeld ? "Keeping Mac Awake" : "Allowing Sleep"
-        }
-        addHeader(menu, title: statusTitle,
+        addHeader(menu, title: assertionHeld ? "Keeping Mac Awake" : "Allowing Sleep",
                   font: .systemFont(ofSize: 13, weight: .semibold), color: .labelColor)
         addHeader(menu, title: statusDetailText(),
                   font: .systemFont(ofSize: 11, weight: .regular), color: .secondaryLabelColor)
-        menu.addItem(.separator())
-
-        addItem(menu, title: "Keep Awake", symbol: "sun.max",
-                action: #selector(toggleKeepAwake(_:)), state: keepAwakeEnabled ? .on : .off)
-
         menu.addItem(.separator())
 
         // Lid-closed mode: installing the privileged helper needs a password once;
@@ -310,9 +256,6 @@ final class Controller: NSObject, NSMenuDelegate {
                     action: #selector(installHelperAction(_:)))
         }
 
-        addItem(menu, title: "Start at Login", symbol: "rectangle.portrait.and.arrow.right",
-                action: #selector(toggleLaunchAtLogin(_:)), state: launchAtLoginEnabled ? .on : .off)
-
         menu.addItem(.separator())
 
         addItem(menu, title: "About WideAwake", symbol: "info.circle", action: #selector(showAbout(_:)))
@@ -322,7 +265,7 @@ final class Controller: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAbout(_ sender: Any?) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2"
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let credits = NSMutableAttributedString(
@@ -537,12 +480,6 @@ final class Controller: NSObject, NSMenuDelegate {
         rebuildMenu()
     }
 
-    @objc private func toggleKeepAwake(_ sender: Any?) {
-        keepAwakeEnabled.toggle()
-        applyPolicy()
-        rebuildMenu()
-    }
-
     @objc private func quitApp(_ sender: Any?) {
         timer?.invalidate()
         releaseAssertion()
@@ -553,7 +490,7 @@ final class Controller: NSObject, NSMenuDelegate {
     // MARK: - Policy
 
     private func applyPolicy() {
-        if keepAwakeEnabled && externalConnected {
+        if externalConnected {
             holdAssertion()
         } else {
             releaseAssertion()
