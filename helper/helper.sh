@@ -1,17 +1,20 @@
 #!/bin/bash
-# WideAwake privileged helper (v4)
+# WideAwake privileged helper (v5)
 #
 # Watches /tmp/wideawake.state (written by the menu-bar app):
 #   "1" -> pmset -a disablesleep 1  (lid closed stays awake)
 #   "0" -> pmset -a disablesleep 0  (normal sleep)
 #
-# Safety rails (so a connected monitor can never trap the Mac awake forever):
-#   1. Battery floor: on battery at <= BATTERY_FLOOR% with the lid closed,
-#      normal sleep is restored and the Mac is put to sleep.
-#      The floor clears when the Mac is plugged in or the lid is opened.
-#   2. If the state file says "0" or the menu-bar app is no longer running,
-#      disablesleep is restored to 0.
-#   3. When this daemon stops, disablesleep is restored to 0.
+# Behavior:
+#   - State "1" with a live app: disables lid-closed sleep (disablesleep 1).
+#   - State "0" with a live app and the lid closed: forces sleep once per lid
+#     close, so the lid behaves normally even when other apps hold sleep
+#     assertions. Waking with the lid still closed does not sleep again until
+#     the lid opens and closes, or the toggle is switched back on.
+#   - App not running: restores disablesleep 0 and does not force sleep.
+#   - Battery floor: on battery at <= BATTERY_FLOOR% with the lid closed,
+#     normal sleep is restored and the Mac is put to sleep.
+#   - Daemon exit: restores disablesleep 0.
 
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
@@ -20,6 +23,7 @@ PID_FILE="/tmp/wideawake.pid"
 LOG_FILE="/var/log/wideawake-helper.log"
 BATTERY_FLOOR=15
 FLOOR_TRIPPED=0
+CLOSE_SLEEP_DONE=0
 
 restore_on_exit() {
     /usr/bin/pmset -a disablesleep 0 >/dev/null 2>&1
@@ -78,18 +82,26 @@ current_disablesleep() {
 while true; do
     RAW=$(read_state)
 
+    LID_CLOSED=0
+    lid_closed && LID_CLOSED=1
+
     WANT=0
     if [ "$RAW" = "1" ] && app_alive; then
         WANT=1
     fi
 
+    # A new lid close gets one forced sleep; reset when the lid opens.
+    if [ "$LID_CLOSED" = "0" ]; then
+        CLOSE_SLEEP_DONE=0
+    fi
+
     # Clear a tripped floor once the situation changes
-    if ! on_battery || ! lid_closed; then
+    if ! on_battery || [ "$LID_CLOSED" = "0" ]; then
         FLOOR_TRIPPED=0
     fi
 
     # Battery floor check: low battery + lid closed + running on battery
-    if [ "$WANT" = "1" ] && [ "$FLOOR_TRIPPED" = "0" ] && on_battery && lid_closed; then
+    if [ "$WANT" = "1" ] && [ "$FLOOR_TRIPPED" = "0" ] && [ "$LID_CLOSED" = "1" ] && on_battery; then
         PCT=$(battery_percent)
         if [ -n "$PCT" ] && [ "$PCT" -le "$BATTERY_FLOOR" ]; then
             log "battery floor reached (${PCT}%), restoring normal sleep"
@@ -102,6 +114,11 @@ while true; do
         WANT=0
     fi
 
+    # Switching Lid-Closed Mode back on arms the next toggle-off sleep.
+    if [ "$WANT" = "1" ]; then
+        CLOSE_SLEEP_DONE=0
+    fi
+
     # Apply disablesleep if it changed
     CURRENT=$(current_disablesleep)
     if [ "$CURRENT" != "$WANT" ]; then
@@ -111,6 +128,16 @@ while true; do
     # Put the Mac to sleep while the battery floor is tripped
     if [ "$FLOOR_TRIPPED" = "1" ]; then
         /usr/bin/pmset sleepnow >/dev/null 2>&1
+        sleep 10 & wait $!
+        continue
+    fi
+
+    # Lid closed and WideAwake is not keeping it awake: sleep once per lid close,
+    # even if other apps hold sleep assertions.
+    if [ "$WANT" = "0" ] && [ "$LID_CLOSED" = "1" ] && [ "$CLOSE_SLEEP_DONE" = "0" ] && app_alive; then
+        log "lid closed, forcing sleep"
+        /usr/bin/pmset sleepnow >/dev/null 2>&1
+        CLOSE_SLEEP_DONE=1
         sleep 10 & wait $!
         continue
     fi

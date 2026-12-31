@@ -40,6 +40,17 @@ final class Controller: NSObject, NSMenuDelegate {
         FileManager.default.fileExists(atPath: helperPlistPath)
     }
 
+    // True when the installed helper is older than the copy bundled in the app.
+    private func helperNeedsUpdate() -> Bool {
+        guard helperDaemonInstalled(),
+              let bundled = Bundle.main.url(forResource: "helper", withExtension: "sh"),
+              let bundledData = try? Data(contentsOf: bundled),
+              let installedData = try? Data(contentsOf: URL(fileURLWithPath: helperInstallPath)) else {
+            return false
+        }
+        return bundledData != installedData
+    }
+
     // Whether Lid-Closed Mode is switched on. Once the helper is installed this
     // is just a preference: toggling it only updates the state file, so no
     // administrator password is needed. The password is only for installing or
@@ -247,8 +258,13 @@ final class Controller: NSObject, NSMenuDelegate {
         // Lid-closed mode: installing the privileged helper needs a password once;
         // after that, toggling Lid-Closed Mode on/off is instant and password-free.
         if helperDaemonInstalled() {
-            addItem(menu, title: "Lid-Closed Mode", symbol: "laptopcomputer",
-                    action: #selector(toggleLidClosedMode(_:)), state: lidClosedModeEnabled ? .on : .off)
+            if helperNeedsUpdate() {
+                addItem(menu, title: "Update Lid-Closed Mode Helper…", symbol: "laptopcomputer",
+                        action: #selector(installHelperAction(_:)))
+            } else {
+                addItem(menu, title: "Lid-Closed Mode", symbol: "laptopcomputer",
+                        action: #selector(toggleLidClosedMode(_:)), state: lidClosedModeEnabled ? .on : .off)
+            }
             addItem(menu, title: "Remove Lid-Closed Mode Helper…", symbol: "trash",
                     action: #selector(uninstallHelperAction(_:)))
         } else {
@@ -265,7 +281,7 @@ final class Controller: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAbout(_ sender: Any?) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.1"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3"
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let credits = NSMutableAttributedString(
@@ -396,8 +412,9 @@ final class Controller: NSObject, NSMenuDelegate {
             return
         }
 
+        let isUpdate = helperDaemonInstalled()
         let confirmed = confirm(
-            title: "Enable Lid-Closed Mode?",
+            title: isUpdate ? "Update Lid-Closed Mode Helper?" : "Enable Lid-Closed Mode?",
             message: """
             WideAwake needs administrator access to keep your Mac awake with the lid closed.
 
@@ -407,7 +424,7 @@ final class Controller: NSObject, NSMenuDelegate {
 
             You’ll be asked for your Mac password on the next screen.
             """,
-            confirmTitle: "Continue"
+            confirmTitle: isUpdate ? "Update" : "Continue"
         )
         guard confirmed else { return }
 
@@ -431,8 +448,7 @@ final class Controller: NSObject, NSMenuDelegate {
         ].joined(separator: "; ")
 
         if runPrivilegedCommand(command, successMessage: "Helper daemon installed", failureTitle: "Could not enable Lid-Closed Mode") {
-            lidClosedModeEnabled = true
-            // Re-assert the current awake state so the freshly started helper picks it up immediately.
+            // Re-assert the current state so the freshly started helper picks it up immediately.
             applyPolicy()
             syncHelperState()
         }

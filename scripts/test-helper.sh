@@ -186,13 +186,43 @@ EOF
     check "helper leaves state file untouched" "$(cat "$state")" "1"
     stop_helper
 
-    # 8. Battery floor: lid closed + battery <= 15% on battery -> sleep + disablesleep 0
+    # 8. Lid closed with Lid-Closed Mode off: forces sleep once per lid close
+    reset; echo "0" > "$state"; echo "closed" > "$sandbox/lid"; start_helper
+    wait_sleepnow 1 40
+    check "lid closed + state 0: disablesleep 0" "$(cat "$dis")" "0"
+    check "lid closed + state 0: forces sleep once" "$(count_sleepnow)" "1"
+    sleep 0.8
+    check "lid stays closed: does not re-sleep" "$(count_sleepnow)" "1"
+    echo "open" > "$sandbox/lid"; sleep 0.5
+    echo "closed" > "$sandbox/lid"
+    wait_sleepnow 2 40
+    check "new lid close sleeps again" "$(count_sleepnow)" "2"
+    stop_helper
+
+    # 9. Toggle off while the lid is already closed (state 1 -> 0) forces sleep
+    reset; echo "1" > "$state"; echo "closed" > "$sandbox/lid"; start_helper
+    wait_for "$dis" "1" 60
+    check "state 1 + lid closed: disablesleep 1" "$(cat "$dis")" "1"
+    check "state 1 + lid closed: no forced sleep" "$(count_sleepnow)" "0"
+    echo "0" > "$state"
+    wait_sleepnow 1 40
+    check "switching to state 0 with lid closed forces sleep" "$(count_sleepnow)" "1"
+    check "switching to state 0 restores disablesleep 0" "$(cat "$dis")" "0"
+    stop_helper
+
+    # 10. App not running: no forced sleep on lid close
+    reset; echo "0" > "$state"; echo "closed" > "$sandbox/lid"; echo "999999" > "$pidfile"; start_helper
+    sleep 0.6
+    check "app dead: no forced sleep on lid close" "$(count_sleepnow)" "0"
+    stop_helper
+
+    # 11. Battery floor: lid closed + battery <= 15% on battery -> sleep + disablesleep 0
     reset; set_batt 15; echo "closed" > "$sandbox/lid"; echo "1" > "$state"; start_helper
     wait_sleepnow 1 40
     check "battery floor: disablesleep 0" "$(cat "$dis")" "0"
     floor_count=$(count_sleepnow)
     check "battery floor: forces sleep (>=1)" "$([ "$floor_count" -ge 1 ] && echo yes || echo no)" "yes"
-    # 9. Floor stays tripped while unplugged+closed; clears on AC
+    # 12. Floor stays tripped while unplugged+closed; clears on AC
     wait_sleepnow "$((floor_count + 1))" 60
     later_count=$(count_sleepnow)
     check "floor persists on battery + closed (keeps forcing sleep)" "$([ "$later_count" -gt "$floor_count" ] && echo yes || echo no)" "yes"
@@ -201,13 +231,13 @@ EOF
     check "plugging in AC clears floor -> disablesleep 1" "$(cat "$dis")" "1"
     stop_helper
 
-    # 10. Lid open at low battery: no floor
+    # 13. Lid open at low battery: no floor
     reset; set_batt 10; echo "open" > "$sandbox/lid"; echo "1" > "$state"; start_helper
     wait_for "$dis" "1" 60
     check "lid open at 10%: stays awake" "$(cat "$dis")" "1"
     stop_helper
 
-    # 11. Battery floor clears when lid opened
+    # 14. Battery floor clears when lid opened
     reset; set_batt 10; echo "closed" > "$sandbox/lid"; echo "1" > "$state"; start_helper
     wait_sleepnow 1 40
     check "floor tripped when closed at 10%" "$(cat "$dis")" "0"
@@ -216,7 +246,7 @@ EOF
     check "opening lid clears floor -> disablesleep 1" "$(cat "$dis")" "1"
     stop_helper
 
-    # 12. Start clean: helper sets disablesleep 0 on load even if it was 1
+    # 15. Start clean: helper sets disablesleep 0 on load even if it was 1
     reset; echo "1" > "$dis"; echo "0" > "$state"; start_helper
     check "startup resets disablesleep 0" "$(cat "$dis")" "0"
     stop_helper

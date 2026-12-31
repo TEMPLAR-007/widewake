@@ -74,7 +74,8 @@ The menu contains:
 
 - **Status**: "Keeping Mac Awake" or "Allowing Sleep", with the connected external display name.
 - **Enable Lid-Closed Mode...**: installs the privileged helper. Requires an administrator password once.
-- **Lid-Closed Mode**: appears after the helper is installed. Checked keeps the Mac awake with the lid closed, even on battery: the app holds sleep-prevention assertions and the helper disables lid-closed sleep. Unchecked releases the assertions and restores normal sleep, including normal lid-closed sleep. Toggling does not require a password.
+- **Update Lid-Closed Mode Helper...**: appears only when the installed helper is older than the copy bundled with the app. Replaces it in place and requires an administrator password.
+- **Lid-Closed Mode**: appears after the helper is installed. Checked keeps the Mac awake with the lid closed, even on battery: the app holds sleep-prevention assertions and the helper disables lid-closed sleep. Unchecked releases the assertions and restores normal sleep. Closing the lid then puts the Mac to sleep within about 2 seconds, even if other apps hold sleep assertions. Toggling does not require a password.
 - **Remove Lid-Closed Mode Helper...**: removes the helper and restores normal lid-closed sleep. Requires an administrator password.
 - **About WideAwake**, **Quit WideAwake**.
 
@@ -86,7 +87,7 @@ WideAwake works automatically while Lid-Closed Mode is checked:
 - Quitting WideAwake releases the assertions and restores normal sleep.
 - Start at Login is always enabled; there is no menu toggle.
 
-With Lid-Closed Mode unchecked, WideAwake holds no sleep assertions and the helper runs `pmset -a disablesleep 0`. Normal sleep is left to macOS. Other apps can still hold their own sleep assertions; Apple menu > Sleep forces sleep immediately. On battery with the lid closed, wake from an external keyboard or mouse is not reliable; open the lid or press the power button.
+With Lid-Closed Mode unchecked, WideAwake holds no sleep assertions and the helper runs `pmset -a disablesleep 0`. When the lid closes while the app is running, the helper forces sleep once with `pmset sleepnow`, so the lid behaves normally even if other apps hold sleep assertions. Waking with the lid still closed does not sleep again until the lid opens and closes, or Lid-Closed Mode is switched back on. Idle sleep with the lid open is left to macOS. On battery with the lid closed, wake from an external keyboard or mouse is not reliable; open the lid or press the power button.
 
 ## How it works
 
@@ -94,14 +95,14 @@ With Lid-Closed Mode unchecked, WideAwake holds no sleep assertions and the help
 |------|-----------|
 | External display detection | `CGGetActiveDisplayList` and `CGDisplayIsBuiltin`, checked every 5 seconds |
 | Idle sleep prevention | `IOPMAssertionCreateWithName` with `PreventUserIdleSystemSleep` and `PreventUserIdleDisplaySleep` |
-| Lid-closed sleep prevention | Root LaunchDaemon runs `pmset -a disablesleep 1` or `0` based on `/tmp/wideawake.state` |
+| Lid-closed behavior | Root LaunchDaemon runs `pmset -a disablesleep 1` when Lid-Closed Mode is on, `0` when off, and forces sleep once on lid close when off |
 | Start at Login | `SMAppService.mainApp` |
 | Helper icon and name | Helper is installed as `/Library/Application Support/WideAwake/WideAwake` with the app icon attached; the LaunchDaemon declares `AssociatedBundleIdentifiers` |
 
 Runtime files:
 
 - `/tmp/wideawake.pid`: PID of the running app.
-- `/tmp/wideawake.state`: `1` when the helper should disable lid-closed sleep, `0` otherwise.
+- `/tmp/wideawake.state`: `1` when the helper should disable lid-closed sleep (Lid-Closed Mode on), `0` otherwise.
 - `/var/log/wideawake-helper.log`: helper log (root only).
 
 ### Lid-Closed Mode
@@ -111,7 +112,9 @@ macOS sleeps a Mac on battery when the lid closes. Idle-sleep assertions do not 
 The helper applies these safeguards:
 
 - Battery at or below 15% on battery power with the lid closed: restores `disablesleep 0` and puts the Mac to sleep. The floor clears when the Mac is plugged in or the lid opens.
-- The state file says `0`, or the app PID is missing, dead, or invalid: restores `disablesleep 0`.
+- Lid closes while Lid-Closed Mode is off and the app is running: runs `pmset sleepnow` once per lid close, so other apps holding sleep assertions cannot keep the Mac awake with the lid shut.
+- The state file says `0`: restores `disablesleep 0`.
+- The app PID is missing, dead, or invalid: restores `disablesleep 0` and does not force sleep.
 - The helper exits: restores `disablesleep 0`.
 
 The app shows an explanation before the macOS password prompt. The prompt comes from WideAwake itself, not `osascript`. The password is needed only to install or remove the helper; toggling Lid-Closed Mode does not require it.
