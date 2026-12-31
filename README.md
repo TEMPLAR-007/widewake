@@ -72,18 +72,21 @@ The menu-bar icon shows the current state:
 
 The menu contains:
 
-- **Status**: "Keeping Mac Awake" or "Allowing Sleep", with the connected external display name.
+- **Status**: "Keeping Mac Awake", "Allowing Sleep", or "Paused", with the connected external display name.
+- **Keep Awake**: on by default. Uncheck it to pause WideAwake and allow normal sleep.
 - **Enable Lid-Closed Mode...**: installs the privileged helper. Requires an administrator password once.
 - **Lid-Closed Mode**: appears after the helper is installed. Turns lid-closed sleep prevention on or off without a password.
 - **Remove Lid-Closed Mode Helper...**: removes the helper and restores normal lid-closed sleep. Requires an administrator password.
 - **Start at Login**: toggles the macOS login item.
 - **About WideAwake**, **Quit WideAwake**.
 
-WideAwake is always automatic:
+With **Keep Awake** checked, WideAwake works automatically:
 
 - External display connected: the app holds sleep-prevention assertions. If Lid-Closed Mode is on, the helper also disables lid-closed sleep.
 - External display disconnected: the app releases the assertions and the helper restores normal sleep.
 - Quitting WideAwake releases the assertions and restores normal sleep.
+
+Unchecking **Keep Awake** pauses WideAwake. The app releases its sleep assertions and the helper restores normal lid-closed sleep, so macOS sleeps on its normal schedule. Wake the Mac with the keyboard, mouse, trackpad, or power button as usual. Re-check **Keep Awake** to resume. The setting persists across launches.
 
 ## How it works
 

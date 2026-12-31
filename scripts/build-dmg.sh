@@ -48,8 +48,8 @@ cat > "$APP_PATH/Contents/Info.plist" << 'PLIST'
     <key>CFBundleIdentifier</key><string>com.user.wideawake</string>
     <key>CFBundleName</key><string>WideAwake</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>

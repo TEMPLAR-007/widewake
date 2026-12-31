@@ -57,6 +57,21 @@ final class Controller: NSObject, NSMenuDelegate {
         rebuildMenu()
     }
 
+    // MARK: - Keep Awake
+    private let keepAwakeKey = "keepAwake"
+
+    // When off, WideAwake pauses and lets macOS sleep normally. The preference
+    // persists across launches.
+    private var keepAwakeEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: keepAwakeKey) == nil {
+                UserDefaults.standard.set(true, forKey: keepAwakeKey)
+            }
+            return UserDefaults.standard.bool(forKey: keepAwakeKey)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: keepAwakeKey) }
+    }
+
     // MARK: - Lid-Closed Mode
     private let lidClosedModeKey = "lidClosedMode"
 
@@ -217,9 +232,13 @@ final class Controller: NSObject, NSMenuDelegate {
             statusItem.button?.title = assertionHeld ? "●" : "○"
         }
 
-        statusItem.button?.toolTip = assertionHeld
-            ? "WideAwake: keeping Mac awake"
-            : "WideAwake: allowing normal sleep"
+        if !keepAwakeEnabled {
+            statusItem.button?.toolTip = "WideAwake: paused, normal sleep allowed"
+        } else {
+            statusItem.button?.toolTip = assertionHeld
+                ? "WideAwake: keeping Mac awake"
+                : "WideAwake: allowing normal sleep"
+        }
     }
 
     private func rebuildMenu() {
@@ -262,10 +281,21 @@ final class Controller: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
 
         // Status header
-        addHeader(menu, title: assertionHeld ? "Keeping Mac Awake" : "Allowing Sleep",
+        let statusTitle: String
+        if !keepAwakeEnabled {
+            statusTitle = "Paused"
+        } else {
+            statusTitle = assertionHeld ? "Keeping Mac Awake" : "Allowing Sleep"
+        }
+        addHeader(menu, title: statusTitle,
                   font: .systemFont(ofSize: 13, weight: .semibold), color: .labelColor)
         addHeader(menu, title: statusDetailText(),
                   font: .systemFont(ofSize: 11, weight: .regular), color: .secondaryLabelColor)
+        menu.addItem(.separator())
+
+        addItem(menu, title: "Keep Awake", symbol: "sun.max",
+                action: #selector(toggleKeepAwake(_:)), state: keepAwakeEnabled ? .on : .off)
+
         menu.addItem(.separator())
 
         // Lid-closed mode: installing the privileged helper needs a password once;
@@ -292,7 +322,7 @@ final class Controller: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAbout(_ sender: Any?) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         let credits = NSMutableAttributedString(
@@ -507,6 +537,12 @@ final class Controller: NSObject, NSMenuDelegate {
         rebuildMenu()
     }
 
+    @objc private func toggleKeepAwake(_ sender: Any?) {
+        keepAwakeEnabled.toggle()
+        applyPolicy()
+        rebuildMenu()
+    }
+
     @objc private func quitApp(_ sender: Any?) {
         timer?.invalidate()
         releaseAssertion()
@@ -517,7 +553,7 @@ final class Controller: NSObject, NSMenuDelegate {
     // MARK: - Policy
 
     private func applyPolicy() {
-        if externalConnected {
+        if keepAwakeEnabled && externalConnected {
             holdAssertion()
         } else {
             releaseAssertion()
