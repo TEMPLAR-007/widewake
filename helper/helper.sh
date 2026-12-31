@@ -1,5 +1,5 @@
 #!/bin/bash
-# WideAwake privileged helper (v5)
+# WideAwake privileged helper (v6)
 #
 # Watches /tmp/wideawake.state (written by the menu-bar app):
 #   "1" -> pmset -a disablesleep 1  (lid closed stays awake)
@@ -138,7 +138,6 @@ while true; do
         log "lid closed, forcing sleep"
         /usr/bin/pmset sleepnow >/dev/null 2>&1
         CLOSE_SLEEP_DONE=1
-        sleep 10 & wait $!
         continue
     fi
 

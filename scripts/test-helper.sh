@@ -197,6 +197,9 @@ EOF
     echo "closed" > "$sandbox/lid"
     wait_sleepnow 2 40
     check "new lid close sleeps again" "$(count_sleepnow)" "2"
+    echo "1" > "$state"
+    wait_for "$dis" "1" 40
+    check "re-enabling with lid closed restores disablesleep 1" "$(cat "$dis")" "1"
     stop_helper
 
     # 9. Toggle off while the lid is already closed (state 1 -> 0) forces sleep
